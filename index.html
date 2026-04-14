@@ -1,0 +1,225 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>我的第一个网页</title>
+
+    <style>
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #111;
+            color: white;
+        }
+
+        #loader {
+            position: fixed;
+            inset: 0;
+            display: grid;
+            place-items: center;
+            background: #050505;
+            z-index: 9999;
+            transition: opacity 0.6s ease, visibility 0.6s ease;
+        }
+
+            #loader.hide {
+                opacity: 0;
+                visibility: hidden;
+                pointer-events: none;
+            }
+
+        .demo {
+            display: grid;
+            gap: 20px;
+            justify-items: center;
+            padding: 32px;
+        }
+
+        .frame {
+            width: min(72vmin, 320px);
+            aspect-ratio: 1;
+            display: grid;
+            place-items: center;
+        }
+
+        svg {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+        }
+
+        .meta {
+            display: grid;
+            gap: 6px;
+            text-align: center;
+        }
+
+        .title {
+            font-size: 22px;
+            font-weight: 700;
+        }
+
+        .tag {
+            font-size: 13px;
+            letter-spacing: 0.18em;
+            text-transform: uppercase;
+            color: rgba(255,255,255,0.58);
+        }
+
+        #content {
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 42px;
+            margin-bottom: 10px;
+        }
+
+        p {
+            font-size: 18px;
+            color: #cccccc;
+            margin-bottom: 20px;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            background: #ff4fa3;
+            color: white;
+            font-size: 16px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div id="loader">
+        <div class="demo">
+            <div class="frame">
+                <svg viewBox="0 0 100 100" fill="none" aria-hidden="true">
+                    <g id="group">
+                        <path id="path" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" opacity="0.1"></path>
+                    </g>
+                </svg>
+            </div>
+            <div class="meta">
+                <div class="title">Rose Orbit</div>
+                <div class="tag">Loading...</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="content">
+        <h1>欢迎来到我的网页</h1>
+        <p>这是我做的第一个网页。</p>
+        <button>点击我</button>
+    </div>
+
+    <script>
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+
+    const config = {
+      rotate: true,
+      particleCount: 72,
+      trailSpan: 0.42,
+      durationMs: 5200,
+      rotationDurationMs: 28000,
+      pulseDurationMs: 4600,
+      strokeWidth: 5.2,
+      orbitRadius: 7,
+      detailAmplitude: 2.7,
+      petalCount: 7,
+      curveScale: 3.9,
+      point(progress, detailScale, config) {
+        const t = progress * Math.PI * 2;
+        const k = Math.round(config.petalCount);
+        const r = config.orbitRadius - config.detailAmplitude * detailScale * Math.cos(k * t);
+        return {
+          x: 50 + Math.cos(t) * r * config.curveScale,
+          y: 50 + Math.sin(t) * r * config.curveScale,
+        };
+      },
+    };
+
+    const group = document.querySelector('#group');
+    const path = document.querySelector('#path');
+    path.setAttribute('stroke-width', String(config.strokeWidth));
+
+    const particles = Array.from({ length: config.particleCount }, () => {
+      const circle = document.createElementNS(SVG_NS, 'circle');
+      circle.setAttribute('fill', 'currentColor');
+      group.appendChild(circle);
+      return circle;
+    });
+
+    function normalizeProgress(progress) {
+      return ((progress % 1) + 1) % 1;
+    }
+
+    function getDetailScale(time) {
+      const pulseProgress = (time % config.pulseDurationMs) / config.pulseDurationMs;
+      const pulseAngle = pulseProgress * Math.PI * 2;
+      return 0.52 + ((Math.sin(pulseAngle + 0.55) + 1) / 2) * 0.48;
+    }
+
+    function getRotation(time) {
+      if (!config.rotate) return 0;
+      return -((time % config.rotationDurationMs) / config.rotationDurationMs) * 360;
+    }
+
+    function buildPath(detailScale, steps = 480) {
+      return Array.from({ length: steps + 1 }, (_, index) => {
+        const point = config.point(index / steps, detailScale, config);
+        return `${index === 0 ? 'M' : 'L'} ${point.x.toFixed(2)} ${point.y.toFixed(2)}`;
+      }).join(' ');
+    }
+
+    function getParticle(index, progress, detailScale) {
+      const tailOffset = index / (config.particleCount - 1);
+      const point = config.point(normalizeProgress(progress - tailOffset * config.trailSpan), detailScale, config);
+      const fade = Math.pow(1 - tailOffset, 0.56);
+      return {
+        x: point.x,
+        y: point.y,
+        radius: 0.9 + fade * 2.7,
+        opacity: 0.04 + fade * 0.96,
+      };
+    }
+
+    const startedAt = performance.now();
+
+    function render(now) {
+      const time = now - startedAt;
+      const progress = (time % config.durationMs) / config.durationMs;
+      const detailScale = getDetailScale(time);
+
+      group.setAttribute('transform', `rotate(${getRotation(time)} 50 50)`);
+      path.setAttribute('d', buildPath(detailScale));
+
+      particles.forEach((node, index) => {
+        const particle = getParticle(index, progress, detailScale);
+        node.setAttribute('cx', particle.x.toFixed(2));
+        node.setAttribute('cy', particle.y.toFixed(2));
+        node.setAttribute('r', particle.radius.toFixed(2));
+        node.setAttribute('opacity', particle.opacity.toFixed(3));
+      });
+
+      requestAnimationFrame(render);
+    }
+
+    requestAnimationFrame(render);
+
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        document.getElementById('loader').classList.add('hide');
+      }, 3000);
+    });
+    </script>
+</body>
+</html>
